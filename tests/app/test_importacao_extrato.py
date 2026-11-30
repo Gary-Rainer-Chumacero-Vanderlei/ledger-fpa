@@ -2,14 +2,14 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from ledger_fpa.app.importacao_extrato import (
     GeracaoRecusada,
     SelecaoExtrato,
     verificar_geracao,
 )
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
 from ledger_fpa.domain.competencia import Competencia
 from ledger_fpa.domain.conta_contabil import ContaContabil, Natureza, TipoConta
 from ledger_fpa.domain.empresa import Empresa
