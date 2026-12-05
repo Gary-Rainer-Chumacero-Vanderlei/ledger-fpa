@@ -5,9 +5,12 @@ from sqlalchemy.orm import Session
 
 from ledger_fpa.domain.competencia import Competencia
 from ledger_fpa.domain.conta_contabil import ContaContabil
-from ledger_fpa.domain.transacao_extrato import TransacaoExtrato
+from ledger_fpa.domain.lancamento import Lancamento
+from ledger_fpa.domain.partida_lancamento import PartidaLancamento, TipoPartida
+from ledger_fpa.domain.transacao_extrato import Sentido, TransacaoExtrato
 from ledger_fpa.infra.repositorio_conta_contabil import RepositorioContaContabil
 from ledger_fpa.infra.repositorio_fechamento import RepositorioFechamento
+from ledger_fpa.infra.repositorio_lancamento import RepositorioLancamento
 from ledger_fpa.infra.repositorio_transacao_importada import (
     RepositorioTransacaoImportada,
 )
@@ -52,6 +55,23 @@ class PlanoDeGeracao:
 
     conta_banco_id: int
     novas: tuple[LancamentoPlanejado, ...]
+    ja_importadas: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LancamentoGerado:
+    """Um lançamento criado a partir de uma transação do extrato."""
+
+    lancamento_id: int
+    lote: int
+    identificador: str
+
+
+@dataclass(frozen=True)
+class ResultadoGeracao:
+    """O que a geração fez: lançamentos criados e transações puladas."""
+
+    lancamentos: tuple[LancamentoGerado, ...]
     ja_importadas: tuple[str, ...]
 
 
@@ -121,6 +141,35 @@ def verificar_geracao(
     return PlanoDeGeracao(conta_banco_id, tuple(novas), puladas)
 
 
+def gerar_lancamentos_do_extrato(
+    sessao: Session,
+    empresa_id: int,
+    codigo_conta_banco: str,
+    selecionadas: Sequence[SelecaoExtrato],
+) -> ResultadoGeracao:
+    """Gera um lançamento por transação selecionada e as registra como importadas.
+
+    Verifica tudo antes de gravar (`verificar_geracao`): se houver problema,
+    nada é gravado. Não faz `commit` nem `rollback`: quem chama controla a
+    transação e deve desfazê-la diante de qualquer exceção.
+    """
+    plano = verificar_geracao(sessao, empresa_id, codigo_conta_banco, selecionadas)
+
+    lancamentos = RepositorioLancamento(sessao, empresa_id)
+    importadas = RepositorioTransacaoImportada(sessao, empresa_id, plano.conta_banco_id)
+
+    gerados: list[LancamentoGerado] = []
+    lote = lancamentos.proximo_lote()
+    for planejada in plano.novas:
+        identificador = planejada.transacao.identificador
+        lancamento_id = lancamentos.adicionar(_montar_lancamento(planejada, lote))
+        importadas.registrar(identificador, lancamento_id)
+        gerados.append(LancamentoGerado(lancamento_id, lote, identificador))
+        lote += 1
+
+    return ResultadoGeracao(tuple(gerados), plano.ja_importadas)
+
+
 def _ja_importadas(
     sessao: Session,
     empresa_id: int,
@@ -170,3 +219,21 @@ def _verificar_selecao(
         )
 
     return contrapartida, problemas
+
+
+def _montar_lancamento(planejada: LancamentoPlanejado, lote: int) -> Lancamento:
+    transacao = planejada.transacao
+    if transacao.sentido is Sentido.SOMA:
+        debito, credito = planejada.conta_banco, planejada.contrapartida
+    else:
+        debito, credito = planejada.contrapartida, planejada.conta_banco
+
+    return Lancamento(
+        data=transacao.data,
+        lote=lote,
+        historico=transacao.historico,
+        partidas=(
+            PartidaLancamento(debito, TipoPartida.DEBITO, transacao.valor),
+            PartidaLancamento(credito, TipoPartida.CREDITO, transacao.valor),
+        ),
+    )
