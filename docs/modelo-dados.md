@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Modelo entidade-relacionamento do módulo de contabilidade (milestone M1 a M4). Os valores monetários usam `Decimal`, nunca `float`.
+Modelo entidade-relacionamento do módulo de contabilidade (milestone M1 a M5). Os valores monetários usam `Decimal`, nunca `float`.
 
 ## Diagrama
 
@@ -12,6 +12,9 @@ erDiagram
     CONTA_CONTABIL ||--o{ PARTIDA_LANCAMENTO : recebe
     CONTA_CONTABIL |o--o{ CONTA_CONTABIL : "e pai de"
     EMPRESA ||--o| FECHAMENTO : possui
+    EMPRESA ||--o{ TRANSACAO_IMPORTADA : possui
+    CONTA_CONTABIL ||--o{ TRANSACAO_IMPORTADA : "é o banco de"
+    LANCAMENTO ||--o{ TRANSACAO_IMPORTADA : "originou"
 
     EMPRESA {
         int id PK
@@ -45,11 +48,19 @@ erDiagram
         int valor_centavos
     }
 
-        FECHAMENTO {
+    FECHAMENTO {
         int id PK
         int empresa_id FK
         int ano
         int mes
+    }
+
+    TRANSACAO_IMPORTADA {
+        int id PK
+        int empresa_id FK
+        int conta_id FK
+        int lancamento_id FK
+        string identificador
     }
 ```
 
@@ -74,4 +85,9 @@ erDiagram
 - Cada empresa tem no máximo um registro de fechamento, com a última competência fechada (`empresa_id` único). Sem registro, nenhum período está fechado.
 - O primeiro fechamento da empresa pode ser de qualquer competência. Os seguintes só aceitam a competência imediatamente posterior. A regra é verificada no repositório de fechamento.
 - Um lançamento com data em competência igual ou anterior à última fechada é recusado, antes de gravar qualquer linha. A regra é verificada no repositório de lançamentos (ADR 0004).
-- Fora deste modelo: importação OFX (M5) e usuários (M8).
+- A transação importada registra que uma transação de extrato bancário virou lançamento. Guarda a empresa, a conta contábil do banco, o identificador da transação no extrato (`FITID`) e o lançamento gerado. As transações não marcadas para gerar não são registradas e voltam a aparecer em uma nova importação.
+- O identificador é único por empresa e conta do banco: o mesmo identificador pode existir em outra conta do banco ou em outra empresa, mas não repetido na mesma. Ele não pode ser vazio.
+- A transação do extrato (`TransacaoExtrato`) existe só no domínio e não é gravada. A tabela guarda apenas o vínculo com o lançamento, que já tem a data, o histórico e os valores.
+- Cada lançamento gerado vem de uma só transação, mas essa regra é da camada de aplicação: o banco não a impõe, porque `lancamento_id` não é único.
+- A geração (`gerar_lancamentos_do_extrato`) verifica todas as transações antes de gravar a primeira. Se houver qualquer problema (conta inexistente ou sintética, contrapartida igual à conta do banco, período fechado ou identificador repetido), nada é gravado. As transações já importadas são puladas.
+- Fora deste modelo: usuários (M8).

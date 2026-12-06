@@ -41,3 +41,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Repositório de fechamento (`RepositorioFechamento`): fechamento sequencial por empresa, com primeiro fechamento livre, consulta da última competência fechada e verificação de competência fechada
 - Bloqueio de lançamentos em período fechado: o repositório de lançamentos recusa datas em competência igual ou anterior à última fechada, antes de gravar
 - Testes do fechamento e do bloqueio (186 testes no total)
+- ADR 0005: importação de extrato OFX (biblioteca `ofxtools`, data lida como o banco escreveu, sentido pelo sinal do valor e duplicidade pelo identificador da transação)
+- ADR 0006: geração de lançamentos a partir do extrato e camada de aplicação (verificação prévia de tudo antes de gravar, e quem chama controla a transação)
+- Dependência `ofxtools` para ler extratos OFX
+- Modelo da transação do extrato (`TransacaoExtrato`) e do sentido (`Sentido`): data sem hora, valor positivo, identificador obrigatório e documento opcional
+- Leitor de extrato OFX (`ler_extrato`): lê OFX 1.x e 2.x, aceita vírgula decimal, ignora transações de valor zero e recusa arquivos inválidos com `ArquivoOfxInvalido`
+- Tabela de transações importadas, com unicidade por empresa, conta do banco e identificador, e `RepositorioTransacaoImportada`
+- `RepositorioLancamento.proximo_lote` (próximo lote livre da empresa) e `RepositorioContaContabil.buscar_id_por_codigo`
+- Camada de aplicação (`ledger_fpa.app`): `verificar_geracao`, que lista todos os problemas de uma vez sem gravar nada, e `gerar_lancamentos_do_extrato`, que gera os lançamentos em partidas dobradas com lotes sequenciais e não duplica transações já importadas
+- Testes da importação de extrato (333 testes no total)
