@@ -1,4 +1,4 @@
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import URL, Engine, create_engine, event
 from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.pool import ConnectionPoolEntry
 
@@ -11,7 +11,7 @@ def _ligar_chaves_estrangeiras(
     cursor.close()
 
 
-def criar_engine(url: str) -> Engine:
+def criar_engine(url: str | URL) -> Engine:
     """Cria o engine do banco, ligando as chaves estrangeiras no SQLite.
 
     O SQLite ignora as chaves estrangeiras por padrão. Sem o PRAGMA, o banco

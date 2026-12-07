@@ -17,6 +17,9 @@ dependencies = [
     "ofxtools>=1.1,<2",
 ]
 
+[project.scripts]
+ledger-fpa = "ledger_fpa.ui.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
