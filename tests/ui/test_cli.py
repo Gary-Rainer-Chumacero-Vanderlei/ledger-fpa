@@ -3,7 +3,6 @@ import subprocess
 import sys
 
 import pytest
-from ledger_fpa.ui.cli import main
 from sqlalchemy import URL, select
 from sqlalchemy.orm import Session
 
@@ -11,6 +10,7 @@ from ledger_fpa.domain.empresa import Empresa
 from ledger_fpa.infra.banco import criar_engine
 from ledger_fpa.infra.repositorio_empresa import RepositorioEmpresa
 from ledger_fpa.infra.tabelas import EmpresaTabela
+from ledger_fpa.ui.cli import main
 
 TABELAS = {
     "empresa",

@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Bancos de dados locais do ledger-fpa (SQLite)
+*.db
+*.db-journal
