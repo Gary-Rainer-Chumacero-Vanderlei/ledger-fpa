@@ -1,9 +1,6 @@
-import re
 from dataclasses import dataclass
 
-from ledger_fpa.domain.cnpj import cnpj_valido
-
-_CNPJ_SEPARADORES = re.compile(r"[./-]")
+from ledger_fpa.domain.cnpj import cnpj_valido, normalizar_cnpj
 
 
 @dataclass(frozen=True)
@@ -22,7 +19,7 @@ class Empresa:
         if not razao_social:
             raise ValueError("A razão social não pode ser vazia.")
 
-        cnpj = _CNPJ_SEPARADORES.sub("", self.cnpj).upper()
+        cnpj = normalizar_cnpj(self.cnpj)
         if not cnpj_valido(cnpj):
             raise ValueError("O CNPJ é inválido.")
 

@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ledger_fpa.domain.cnpj import normalizar_cnpj
 from ledger_fpa.domain.empresa import Empresa
 from ledger_fpa.infra.tabelas import EmpresaTabela
 
@@ -37,8 +38,15 @@ class RepositorioEmpresa:
         tabela = self._buscar_tabela(cnpj)
         return _para_dominio(tabela) if tabela else None
 
+    def buscar_id_por_cnpj(self, cnpj: str) -> int | None:
+        """Devolve o id da empresa com o CNPJ (com ou sem pontuação), ou None."""
+        tabela = self._buscar_tabela(cnpj)
+        return tabela.id if tabela else None
+
     def _buscar_tabela(self, cnpj: str) -> EmpresaTabela | None:
-        consulta = select(EmpresaTabela).where(EmpresaTabela.cnpj == cnpj)
+        consulta = select(EmpresaTabela).where(
+            EmpresaTabela.cnpj == normalizar_cnpj(cnpj)
+        )
         return self._sessao.scalars(consulta).first()
 
     def listar(self) -> list[Empresa]:
