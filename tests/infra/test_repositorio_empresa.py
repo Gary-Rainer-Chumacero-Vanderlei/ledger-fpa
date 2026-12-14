@@ -109,3 +109,50 @@ def test_erro_de_cnpj_duplicado_nao_descarta_o_trabalho_anterior(sessao):
 
     assert repositorio.buscar_por_cnpj("11111111000191") is not None
     assert repositorio.buscar_por_cnpj("22222222000191") is not None
+
+
+def test_busca_o_id_da_empresa_pelo_cnpj(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    empresa_id = repositorio.adicionar(_empresa())
+
+    assert repositorio.buscar_id_por_cnpj("12345678000195") == empresa_id
+
+
+def test_busca_de_id_aceita_cnpj_com_pontuacao(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    empresa_id = repositorio.adicionar(_empresa())
+
+    assert repositorio.buscar_id_por_cnpj("12.345.678/0001-95") == empresa_id
+
+
+def test_busca_de_id_aceita_cnpj_alfanumerico_em_minusculas(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    empresa_id = repositorio.adicionar(_empresa(cnpj="12ABC34501DE35"))
+
+    assert repositorio.buscar_id_por_cnpj("12.abc.345/01de-35") == empresa_id
+
+
+def test_busca_de_id_de_cnpj_inexistente_devolve_none(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    repositorio.adicionar(_empresa())
+
+    assert repositorio.buscar_id_por_cnpj("98765432000198") is None
+
+
+def test_cada_empresa_tem_o_seu_id(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    id_a = repositorio.adicionar(_empresa())
+    id_b = repositorio.adicionar(
+        _empresa(razao_social="Outra Ltda", cnpj="98765432000198")
+    )
+
+    assert repositorio.buscar_id_por_cnpj("12345678000195") == id_a
+    assert repositorio.buscar_id_por_cnpj("98765432000198") == id_b
+    assert id_a != id_b
+
+
+def test_busca_por_cnpj_aceita_cnpj_com_pontuacao(sessao):
+    repositorio = RepositorioEmpresa(sessao)
+    repositorio.adicionar(_empresa())
+
+    assert repositorio.buscar_por_cnpj("12.345.678/0001-95") == _empresa()
