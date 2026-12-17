@@ -1,11 +1,15 @@
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import URL
+from sqlalchemy.orm import Session
 
+from ledger_fpa.domain.empresa import Empresa
 from ledger_fpa.infra.banco import criar_engine
+from ledger_fpa.infra.repositorio_empresa import CnpjJaCadastrado, RepositorioEmpresa
 from ledger_fpa.infra.tabelas import Base
 
 BANCO_PADRAO = Path("ledger-fpa.db")
@@ -26,10 +30,17 @@ def construir_parser() -> argparse.ArgumentParser:
         default=BANCO_PADRAO,
         help=f"arquivo do banco de dados (padrão: {BANCO_PADRAO})",
     )
-    comandos = parser.add_subparsers(dest="comando", required=True)
+    comandos = parser.add_subparsers(dest="comando", title="comandos", required=True)
 
     iniciar = comandos.add_parser("iniciar", help="cria o banco de dados")
     iniciar.set_defaults(executar=_iniciar)
+
+    empresa = comandos.add_parser("empresa", help="cadastra empresas")
+    acoes = empresa.add_subparsers(dest="acao", title="ações", required=True)
+    criar = acoes.add_parser("criar", help="cadastra uma empresa")
+    criar.add_argument("--nome", required=True, help="razão social da empresa")
+    criar.add_argument("--cnpj", required=True, help="CNPJ (aceita pontuação)")
+    criar.set_defaults(executar=_empresa_criar)
 
     return parser
 
@@ -50,6 +61,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+@contextmanager
+def sessao_do_banco(banco: Path) -> Iterator[Session]:
+    """Abre o banco e uma sessão dentro de uma transação.
+
+    Confirma a transação ao sair do bloco sem erro e a desfaz diante de qualquer
+    exceção. O banco precisa existir: quem o cria é o comando `iniciar`.
+    """
+    if not banco.exists():
+        raise ErroDeNegocio(f"O banco {banco} não existe. Use 'iniciar' para criá-lo.")
+
+    engine = criar_engine(URL.create("sqlite", database=str(banco)))
+    try:
+        with Session(engine) as sessao, sessao.begin():
+            yield sessao
+    finally:
+        engine.dispose()
+
+
 def _iniciar(args: argparse.Namespace) -> None:
     banco: Path = args.banco
 
@@ -65,3 +94,20 @@ def _iniciar(args: argparse.Namespace) -> None:
         engine.dispose()
 
     print(f"Banco criado em {banco}")
+
+
+def _empresa_criar(args: argparse.Namespace) -> None:
+    try:
+        empresa = Empresa(razao_social=args.nome, cnpj=args.cnpj)
+    except ValueError as erro:
+        raise ErroDeNegocio(str(erro)) from erro
+
+    with sessao_do_banco(args.banco) as sessao:
+        try:
+            RepositorioEmpresa(sessao).adicionar(empresa)
+        except CnpjJaCadastrado as erro:
+            raise ErroDeNegocio(
+                f"Já existe uma empresa com o CNPJ {empresa.cnpj}."
+            ) from erro
+
+    print(f"Empresa cadastrada: {empresa.razao_social} ({empresa.cnpj})")
